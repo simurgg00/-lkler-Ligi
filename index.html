@@ -263,6 +263,32 @@ body.yatay #btnFull{right:110px!important}
 @keyframes cin{0%{opacity:0;transform:scale(.4)}12%{opacity:1;transform:scale(1.08)}20%,85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.92)}}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 @media (prefers-reduced-motion:reduce){.cele i{display:none}}
+/* yorum ve beğeni: büyük ve dikkat çeken kutular */
+.cta{gap:8px;padding:1px 5px}
+.cta>div{border-width:3px;border-radius:12px;padding:9px 6px;gap:5px}
+.cta span{font:400 21px/1.28 var(--f-display);letter-spacing:.02em;white-space:nowrap}
+.cta b{font-size:23px;line-height:1.15;padding:7px 6px;color:#ffe14d}
+.cta .cta-c{background:#ffd60a}
+.cta .cta-l{background:#e60039;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+@keyframes ctaPulse{0%,100%{transform:scale(1);box-shadow:0 0 4px rgba(255,255,255,.2)}50%{transform:scale(1.035);box-shadow:0 0 20px 3px rgba(255,255,255,.85)}}
+/* soldaki kartlarda daha büyük hediyeler */
+.card .gift{width:34px;height:34px}
+.card .gifts{padding:2px 4px;gap:4px}
+.app.land .card .gift{width:48px;height:48px}
+.app.land .card .gifts b{font-size:16px}
+.app.land .card .sc{font-size:40px}
+.cta .cta-f{display:flex;background:#0ea5e9;color:#070b16;animation-delay:.9s;padding-block:4px}
+.cta .cta-f b{padding-block:3px}
+.cta{gap:6px}
+.cta>div{padding-block:6px}
+.cta .cta-f{padding-block:3px}
+/* hediye tablosu kaldırıldı: puanlar kartlardaki hediyelerin yanında */
+.legend{display:none}
+.card .gifts b{font:400 16px/1 var(--f-display);color:var(--gold);margin-right:3px}
+.app.land .card .gifts b{font-size:20px}
+.app.land .card .gift{width:44px;height:44px}
+.app.land .card .gifts{gap:2px}
+.app.land .card{column-gap:6px}
 </style>
 </head>
 <body>
@@ -286,6 +312,7 @@ body.yatay #btnFull{right:110px!important}
   <div class="cta">
     <div class="cta-c"><span>💬 YORUMA<br>ÜLKENİ YAZ</span><b>+1 GOL</b></div>
     <div class="cta-l"><span>🤍 SONRA<br>10 BEĞENİ AT</span><b>+1 GOL</b></div>
+    <div class="cta-f"><span>➕ TAKİP ET</span><b>+1 GOL</b></div>
   </div>
   <h2 class="sup-h">TURUN TARAFTARLARI</h2>
   <div class="sups" id="sups"></div>
@@ -405,7 +432,7 @@ $('#lanes').innerHTML=TEAMS.map(t=>`
 <section class="lane" style="--tint:${t.tint}">
   <div class="card">
     <div class="nm">${crest(t,22)}<span class="tn" data-t="${t.id}">${esc(t.name)}</span></div>
-    <div class="gifts"><span class="gift" data-g="${t.id}-0"></span><b>GOL</b><span class="gift" data-g="${t.id}-1"></span></div>
+    <div class="gifts"><span class="gift" data-g="${t.id}-0"></span><b>+${SMALL}</b><span class="gift" data-g="${t.id}-1"></span><b class="bigv">+5</b></div>
     <div class="sc" id="sc${t.id}">0</div>
   </div>
   <div class="pitch" id="pitch${t.id}">
@@ -505,6 +532,7 @@ function render(){
     :`<span class="lb">LİDER</span>${crest(TEAMS[li],18)}<span>${esc(TEAMS[li].name)}</span><span class="gap">FARK ${top-sorted[1]}</span>`;
   $('#turLabel').textContent='TUR '+S.round;
   $('#bigVal').textContent=S.big+' GOL';
+  document.querySelectorAll('.bigv').forEach(e=>e.textContent='+'+S.big);
 
   const list=[...S.viewers.values()].sort((a,b)=>b.total-a.total).slice(0,5);
   $('#sups').innerHTML=list.length?list.map((v,i)=>{
@@ -728,6 +756,15 @@ demoLoop();
     keep(likes,id,sum%10);
     if(sum>=10)addGoals(t,m.user||'İzleyici',Math.floor(sum/10),{avatar:m.avatar});
   }
+  /* takip: kişi başı bir kez 1 gol; henüz ülke yazmadıysa yazınca eklenir */
+  const followed=new Set(),owed=new Set();
+  function onFollow(m){
+    const id=idOf(m),t=fan.get(id);
+    if(followed.has(id))return;
+    followed.add(id);
+    if(t===undefined||S.phase!=='play')owed.add(id);
+    else addGoals(t,m.user||'İzleyici',1,{avatar:m.avatar});
+  }
   function onChat(m){
     const words=plain(m.text).split(/[^a-z0-9ğöü]+/);
     const found=WORDS.map((l,i)=>l.some(w=>words.includes(plain(w)))?i:-1).filter(i=>i>=0);
@@ -735,6 +772,7 @@ demoLoop();
     keep(fan,idOf(m),found[0]);
     if(S.phase!=='play')return;
     const who=m.user||'İzleyici',now=Date.now();
+    if(owed.delete(idOf(m)))addGoals(found[0],who,1,{avatar:m.avatar});
     if(now-(lastChat.get(who)||0)<3000)return;
     lastChat.set(who,now);
     if(lastChat.size>3000)lastChat.delete(lastChat.keys().next().value);
@@ -760,7 +798,7 @@ demoLoop();
     ws.onopen=()=>{wait=1000;tag.textContent='SUNUCUYA BAĞLANDI'};
     ws.onmessage=ev=>{
       let m;try{m=JSON.parse(ev.data)}catch(_){return}
-      if(m.type==='status')status(m);else if(m.type==='gift')onGift(m);else if(m.type==='chat')onChat(m);else if(m.type==='like')onLike(m);
+      if(m.type==='status')status(m);else if(m.type==='gift')onGift(m);else if(m.type==='chat')onChat(m);else if(m.type==='like')onLike(m);else if(m.type==='follow')onFollow(m);
     };
     ws.onclose=()=>{tag.hidden=false;tag.textContent='SUNUCUYA ULAŞILAMIYOR, YENİDEN DENENİYOR';setTimeout(open,wait);wait=Math.min(wait*2,15000)};
     ws.onerror=()=>{try{ws.close()}catch(_){}};
