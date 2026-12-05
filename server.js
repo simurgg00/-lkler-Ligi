@@ -142,6 +142,12 @@ function onLike(d) {
   if (count > 0) broadcast({ type: 'like', count, ...who(d) });
 }
 
+function onFollow(d) {
+  const f = who(d);
+  console.log(`takip: ${f.user}`);
+  broadcast({ type: 'follow', ...f });
+}
+
 /* TikTok bağlantısı, kopunca yeniden dener */
 let conn = null;
 let timer = null;
@@ -172,6 +178,7 @@ function start() {
   conn.on('gift', onGift);
   conn.on('chat', onChat);
   conn.on('like', onLike);
+  conn.on('follow', onFollow);
   conn.on('streamEnd', () => {
     setStatus('offline', 'yayın bitti');
     later();
